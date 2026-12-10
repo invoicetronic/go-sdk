@@ -3,7 +3,7 @@ Invoicetronic API
 
 The [Invoicetronic API][2] is a RESTful service that allows you to send and receive invoices through the Italian [Servizio di Interscambio (SDI)][1], or Interchange Service. The API is designed to be simple and easy to use, abstracting away SDI complexity while providing complete control over the invoice send/receive process. It provides advanced features as encryption at rest, multi-language pre-flight invoice validation, multiple upload formats, webhooks, event logging, client SDKs, and CLI tools.  For more information, see  [Invoicetronic website][2]  ## Before you start  For the full integration guide, tutorials, SDKs and quickstarts, see the **[Documentation](https://invoicetronic.com/en/docs/)**. A few cross-cutting topics worth knowing before integrating:  - **[Prerequisites](https://invoicetronic.com/en/docs/prerequisites/)** — what you need to start in Sandbox and what's required to move to production. - **[API Keys](https://invoicetronic.com/en/docs/apikeys/)** — how `ik_live_` and `ik_test_` keys select the environment. - **[Restricted Keys](https://invoicetronic.com/en/docs/sub-keys/)** — keys limited to some companies and permissions, managed from the Dashboard or through `/subkey`. - **[Sandbox](https://invoicetronic.com/en/docs/sandbox/)** — free test environment that mirrors the live workflow, with no credits consumed. - **[Rate Limiting](https://invoicetronic.com/en/docs/ratelimiting/)** — per-second, per-minute and per-day limits; how to handle `429 Too Many Requests`. - **[Pagination](https://invoicetronic.com/en/docs/pagination/)** — `page` and `page_size` parameters and the `Invoicetronic-Total-Count` response header. - **[CORS](https://invoicetronic.com/en/docs/cors/)** — calling the API from the browser; allowed origins are configured per key. - **[Webhooks](https://invoicetronic.com/en/docs/webhooks/)** — real-time event notifications with HMAC-SHA256 signature validation. - **[Localization](https://invoicetronic.com/en/docs/accept-language/)** — use the `Accept-Language` header to receive error messages in Italian, English or German.  [1]: https://www.fatturapa.gov.it/it/sistemainterscambio/cose-il-sdi/ [2]: https://invoicetronic.com/ 
 
-API version: 1.20.3
+API version: 1.21.0
 Contact: info@invoicetronic.com
 */
 
@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"os"
 )
 
 
@@ -142,9 +143,9 @@ The `state` field is the most important property and can have the following valu
 | 7 | `Scartato` | Rejected by the SDI. |
 | 8 | `AccettatoDalDestinatario` | Accepted by the recipient. Only relevant for public administration entities. |
 | 9 | `RifiutatoDalDestinatario` | Rejected by the recipient. Only relevant for public administration entities. |
-| 10 | `ImpossibilitaDiRecapito` | Available on the recipient's tax drawer, but it was not possible to deliver it to the recipient's reception system. |
+| 10 | `ImpossibilitaDiRecapito` | It was not possible to deliver the document to the recipient's reception system. For private recipients, it is available on the recipient's tax drawer. For public administration entities, the SDI has issued the attestation of transmission with impossibility of delivery (AT): you can deliver the invoice to the entity directly. This case is extremely rare. |
 | 11 | `DecorrenzaTermini` | A public administration entity has not responded for more than 15 days. The document is considered delivered. |
-| 12 | `AttestazioneTrasmissioneFattura` | A public administration entity has received the document, but has not yet processed it. |
+| 12 | `AttestazioneTrasmissioneFattura` | Not used. The attestation of transmission with impossibility of delivery (AT) is reported as `ImpossibilitaDiRecapito`. |
 
 **Cost:** Querying this endpoint is free and does not count as an operation against your plan limits.
 
@@ -323,9 +324,9 @@ The `state` field is the most important property and can have the following valu
 | 7 | `Scartato` | Rejected by the SDI. |
 | 8 | `AccettatoDalDestinatario` | Accepted by the recipient. Only relevant for public administration entities. |
 | 9 | `RifiutatoDalDestinatario` | Rejected by the recipient. Only relevant for public administration entities. |
-| 10 | `ImpossibilitaDiRecapito` | Available on the recipient's tax drawer, but it was not possible to deliver it to the recipient's reception system. |
+| 10 | `ImpossibilitaDiRecapito` | It was not possible to deliver the document to the recipient's reception system. For private recipients, it is available on the recipient's tax drawer. For public administration entities, the SDI has issued the attestation of transmission with impossibility of delivery (AT): you can deliver the invoice to the entity directly. This case is extremely rare. |
 | 11 | `DecorrenzaTermini` | A public administration entity has not responded for more than 15 days. The document is considered delivered. |
-| 12 | `AttestazioneTrasmissioneFattura` | A public administration entity has received the document, but has not yet processed it. |
+| 12 | `AttestazioneTrasmissioneFattura` | Not used. The attestation of transmission with impossibility of delivery (AT) is reported as `ImpossibilitaDiRecapito`. |
 
 **Cost:** Querying this endpoint is free and does not count as an operation against your plan limits.
 
@@ -403,6 +404,161 @@ func (a *UpdateAPIService) UpdateIdGetExecute(r ApiUpdateIdGetRequest) (*Update,
 		newErr := &GenericOpenAPIError{
 			body:  localVarBody,
 			error: localVarHTTPResponse.Status,
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+	if err != nil {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: err.Error(),
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	return localVarReturnValue, localVarHTTPResponse, nil
+}
+
+type ApiUpdateIdNotificationGetRequest struct {
+	ctx context.Context
+	ApiService *UpdateAPIService
+	id int32
+}
+
+func (r ApiUpdateIdNotificationGetRequest) Execute() (*os.File, *http.Response, error) {
+	return r.ApiService.UpdateIdNotificationGetExecute(r)
+}
+
+/*
+UpdateIdNotificationGet Get the original SDI notification file of an update
+
+Download the original file of the SDI notification behind an update, byte for byte as the SDI issued it, signed.
+Useful to archive the receipts alongside the invoices: the update itself only carries the data extracted from the
+file (`state`, `description`, `message_id`, `errors`).
+
+### Response
+
+- **RC, NS, MC, NE, DT** notifications: `application/xml`, the signed XML file.
+- **AT** attestation (transmission with impossibility of delivery, state `ImpossibilitaDiRecapito` for a public
+  administration recipient): `application/zip`, the zip issued by the SDI with the invoice and the signed
+  attestation. Deliver it to the public administration as it is.
+
+The SDI file name (e.g. `IT01234567890_00001_RC_001.xml`, or `.zip` for the AT) is in the `Content-Disposition`
+header.
+
+### When the file is not available
+
+The response is `404` with `code` set to `notification_not_available` when the update has no file:
+
+- updates in the `Inviato` state, which does not come from an SDI notification;
+- updates received before this endpoint was released.
+
+A plain `404` without `code` means that the update does not exist or is not visible to your API key.
+
+In the Sandbox the files are generated by the simulator with the same structure as the real ones, but they are not
+signed.
+
+### Billing
+
+The first successful download of each file counts as one operation; downloading the same file again is free. A `404`
+is never charged, and the Sandbox is free as usual. When the operations are used up the endpoint answers `403`, also
+for files already downloaded. Downloading the file does not mark the update as read (`is_read`).
+
+
+ @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+ @param id Item id
+ @return ApiUpdateIdNotificationGetRequest
+*/
+func (a *UpdateAPIService) UpdateIdNotificationGet(ctx context.Context, id int32) ApiUpdateIdNotificationGetRequest {
+	return ApiUpdateIdNotificationGetRequest{
+		ApiService: a,
+		ctx: ctx,
+		id: id,
+	}
+}
+
+// Execute executes the request
+//  @return *os.File
+func (a *UpdateAPIService) UpdateIdNotificationGetExecute(r ApiUpdateIdNotificationGetRequest) (*os.File, *http.Response, error) {
+	var (
+		localVarHTTPMethod   = http.MethodGet
+		localVarPostBody     interface{}
+		formFiles            []formFile
+		localVarReturnValue  *os.File
+	)
+
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "UpdateAPIService.UpdateIdNotificationGet")
+	if err != nil {
+		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+	}
+
+	localVarPath := localBasePath + "/update/{id}/notification"
+	localVarPath = strings.Replace(localVarPath, "{"+"id"+"}", url.PathEscape(parameterValueToString(r.id, "id")), -1)
+
+	localVarHeaderParams := make(map[string]string)
+	localVarQueryParams := url.Values{}
+	localVarFormParams := url.Values{}
+
+	// to determine the Content-Type header
+	localVarHTTPContentTypes := []string{}
+
+	// set Content-Type header
+	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
+	if localVarHTTPContentType != "" {
+		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
+	}
+
+	// to determine the Accept header
+	localVarHTTPHeaderAccepts := []string{"application/xml", "application/zip", "application/problem+json"}
+
+	// set Accept header
+	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
+	if localVarHTTPHeaderAccept != "" {
+		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
+	}
+	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
+	if err != nil {
+		return localVarReturnValue, nil, err
+	}
+
+	localVarHTTPResponse, err := a.client.callAPI(req)
+	if err != nil || localVarHTTPResponse == nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
+	localVarHTTPResponse.Body.Close()
+	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
+	if err != nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	if localVarHTTPResponse.StatusCode >= 300 {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: localVarHTTPResponse.Status,
+		}
+		if localVarHTTPResponse.StatusCode == 403 {
+			var v ProblemDetails
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+					newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+					newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 404 {
+			var v ProblemDetails
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+					newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+					newErr.model = v
 		}
 		return localVarReturnValue, localVarHTTPResponse, newErr
 	}

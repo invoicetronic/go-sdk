@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**OperationLeft** | Pointer to **int32** | Operations (invoices and validations) left. | [optional] 
+**OperationLeft** | Pointer to **int32** | Operations left (sent and received invoices, validations, notification file downloads). | [optional] 
 **SignatureLeft** | Pointer to **int32** | Signatures left. | [optional] 
 **HasActiveSeat** | Pointer to **bool** | Whether the current API key has an active Desk seat. | [optional] 
 **IsSubKey** | Pointer to **bool** | Whether the current API key is a sub-key (restricted key). | [optional] 

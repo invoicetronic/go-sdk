@@ -6,6 +6,7 @@ Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**UpdateGet**](UpdateAPI.md#UpdateGet) | **Get** /update | List updates
 [**UpdateIdGet**](UpdateAPI.md#UpdateIdGet) | **Get** /update/{id} | Get an update by id
+[**UpdateIdNotificationGet**](UpdateAPI.md#UpdateIdNotificationGet) | **Get** /update/{id}/notification | Get the original SDI notification file of an update
 
 
 
@@ -164,6 +165,76 @@ Name | Type | Description  | Notes
 
 - **Content-Type**: Not defined
 - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
+[[Back to Model list]](../README.md#documentation-for-models)
+[[Back to README]](../README.md)
+
+
+## UpdateIdNotificationGet
+
+> *os.File UpdateIdNotificationGet(ctx, id).Execute()
+
+Get the original SDI notification file of an update
+
+
+
+### Example
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	invoicetronicsdk "github.com/invoicetronic/go-sdk"
+)
+
+func main() {
+	id := int32(56) // int32 | Item id
+
+	configuration := invoicetronicsdk.NewConfiguration()
+	apiClient := invoicetronicsdk.NewAPIClient(configuration)
+	resp, r, err := apiClient.UpdateAPI.UpdateIdNotificationGet(context.Background(), id).Execute()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error when calling `UpdateAPI.UpdateIdNotificationGet``: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
+	}
+	// response from `UpdateIdNotificationGet`: *os.File
+	fmt.Fprintf(os.Stdout, "Response from `UpdateAPI.UpdateIdNotificationGet`: %v\n", resp)
+}
+```
+
+### Path Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+**ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
+**id** | **int32** | Item id | 
+
+### Other Parameters
+
+Other parameters are passed through a pointer to a apiUpdateIdNotificationGetRequest struct via the builder pattern
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+
+
+### Return type
+
+[***os.File**](*os.File.md)
+
+### Authorization
+
+[Basic](../README.md#Basic)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/xml, application/zip, application/problem+json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
 [[Back to Model list]](../README.md#documentation-for-models)
